@@ -1,0 +1,47 @@
+name: signoz-pedidos-demo
+
+x-telemetria: &telemetria
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+  OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+  OTEL_EXPORTER_OTLP_TIMEOUT: "5"
+  OTEL_BSP_SCHEDULE_DELAY: "1000"
+  OTEL_BLRP_SCHEDULE_DELAY: "1000"
+  OTEL_METRIC_EXPORT_INTERVAL: "5000"
+
+x-aplicacion: &aplicacion
+  image: signoz-pedidos-demo:local
+  networks:
+    - aplicacion
+    - signoz
+  healthcheck:
+    test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/salud', timeout=2).close()"]
+    interval: 4s
+    timeout: 3s
+    retries: 12
+
+services:
+  pedidos:
+    <<: *aplicacion
+    build: .
+    command: ["python", "-m", "app.pedidos"]
+    environment:
+      <<: *telemetria
+      INVENTARIO_URL: http://inventario:8000
+    ports:
+      - "127.0.0.1:${PEDIDOS_PORT:-8000}:8000"
+    depends_on:
+      inventario:
+        condition: service_healthy
+  inventario:
+    <<: *aplicacion
+    build: .
+    command: ["python", "-m", "app.inventario"]
+    environment:
+      <<: *telemetria
+      LATENCIA_SIMULADA_MS: ${LATENCIA_SIMULADA_MS:-1200}
+
+networks:
+  aplicacion:
+  signoz:
+    external: true
+    name: signoz-net

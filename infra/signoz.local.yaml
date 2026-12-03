@@ -1,0 +1,6 @@
+services:
+  signoz:
+    ports: !override
+      - "127.0.0.1:${SIGNOZ_UI_PORT:-18080}:8080"
+  otel-collector:
+    ports: !reset []
